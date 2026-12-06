@@ -10,38 +10,42 @@ import (
 
 func (app *application) authenticate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		apiKeyHeader := r.Header.Get("X-API-KEY")
+		apiKeyHeader := r.Header.Get("X-API-Key")
 
 		if apiKeyHeader == "" {
 			app.invalidCredentialsResponse(w, r)
 			return
 		}
 
-		headerParts := strings.Split(apiKeyHeader, " ")
-		if len(headerParts) != 2 || headerParts[0] != "Bearer" {
+		headerParts := strings.SplitN(apiKeyHeader, "_", 3)
+		if len(headerParts) != 3 || headerParts[0] != "pk" {
 			app.invalidCredentialsResponse(w, r)
 			return
 		}
 
-		token := headerParts[1]
+		env := headerParts[1]
+
+		token := headerParts[2]
 
 		v := validator.New()
 
-		tokenHash := strings.SplitN(token, "_", 3)
-
-		if len(tokenHash) != 3 {
+		if data.ValidateTokenEnvironment(v, env); !v.Valid() {
 			app.invalidAuthenticationTokenResponse(w, r)
 			return
 		}
 
-		if data.ValidateTokenPlaintext(v, tokenHash[2]); !v.Valid() {
+		if data.ValidateTokenPlaintext(v, token); !v.Valid() {
 			app.invalidAuthenticationTokenResponse(w, r)
 			return
 		}
 
-		hashedKey := data.HashKey([]byte("pepper"), []byte(token))
+		hashedKey := data.HashKey([]byte(app.config.pepper), []byte(apiKeyHeader))
 
-		exists := app.apiKeyModels.APIKeys.GetByHash(hashedKey)
+		exists, err := app.apiKeyModels.APIKeys.GetByHash(hashedKey)
+		if err != nil {
+			app.serverErrorResponse(w, r, err)
+			return
+		}
 		if !exists {
 			app.invalidAuthenticationTokenResponse(w, r)
 			return

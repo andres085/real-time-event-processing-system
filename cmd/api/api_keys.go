@@ -32,7 +32,7 @@ func (app *application) createAPIKeyHandler(w http.ResponseWriter, r *http.Reque
 		Version:     1,
 	}
 
-	plainTextKey, err := apiKey.Generate(input.Environment)
+	plainTextKey, err := apiKey.Generate(input.Environment, app.config.pepper)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 		return

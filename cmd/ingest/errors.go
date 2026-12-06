@@ -50,12 +50,14 @@ func (app *application) badRequestResponse(w http.ResponseWriter, r *http.Reques
 }
 
 func (app *application) invalidCredentialsResponse(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("WWW-Authenticate", "Bearer")
+
 	message := "invalid or missing api token"
 	app.errorResponse(w, r, http.StatusUnauthorized, message)
 }
 
 func (app *application) invalidAuthenticationTokenResponse(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("X-API-TOKEN", "Bearer")
+	w.Header().Set("WWW-Authenticate", "Bearer")
 
 	message := "invalid or missing api token"
 	app.errorResponse(w, r, http.StatusUnauthorized, message)

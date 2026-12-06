@@ -1,8 +1,7 @@
 # Ingest server runs on a different port than the API (see cmd/ingest/main.go -port, default 4000).
 # Paste here the plain-text "key" returned by createApiKey (requests/api-keys.http).
 @ingestHost = http://localhost:4000
-@apiKey = pk_development_KKitksF4xezUyGk4gYueEWQAXVm8PPkTrl5U7WPi2SM=
-
+@apiKey = pk_development_YIEfXgscKYkLPyLm6qf7YARRvoiU66bc3OMD_9yfpRE=
 
 ### Ingest Event
 # Stores a raw event. Requires a valid API key.
@@ -25,7 +24,7 @@
 # @name ingestEvent
 POST {{ingestHost}}/v1/ingest
 Content-Type: application/json
-X-API-KEY: Bearer {{apiKey}}
+X-API-Key: {{apiKey}}
 
 {
   "timestamp": "2026-10-25T12:00:00Z",
@@ -40,7 +39,7 @@ X-API-KEY: Bearer {{apiKey}}
   "ip_address": "192.168.0.10"
 }
 
-### Ingest Event - missing X-API-KEY header
+### Ingest Event - missing X-API-Key header
 # Middleware: empty header -> 401 invalidCredentialsResponse.
 # @name ingestMissingKey
 POST {{ingestHost}}/v1/ingest
@@ -53,7 +52,16 @@ Content-Type: application/json
 # @name ingestNoBearer
 POST {{ingestHost}}/v1/ingest
 Content-Type: application/json
-X-API-KEY: {{apiKey}}
+X-API-Key: {{apiKey}}
+
+{}
+
+### Ingest Event - key with an invalid environment
+# Middleware: ValidateTokenPlaintext fails (not 26 chars) -> 401 invalidAuthenticationTokenResponse.
+# @name ingestWrongLength
+POST {{ingestHost}}/v1/ingest
+Content-Type: application/json
+X-API-Key: pk_integration_YIEfXgscKYkLPyLm6qf7YARRvoiU66bc3OMD_9yfpRE
 
 {}
 
@@ -62,7 +70,7 @@ X-API-KEY: {{apiKey}}
 # @name ingestWrongLength
 POST {{ingestHost}}/v1/ingest
 Content-Type: application/json
-X-API-KEY: Bearer tooshort
+X-API-Key: tooshort
 
 {}
 
@@ -71,13 +79,10 @@ X-API-KEY: Bearer tooshort
 # @name ingestUnknownKey
 POST {{ingestHost}}/v1/ingest
 Content-Type: application/json
-X-API-KEY: Bearer AAAAAAAAAAAAAAAAAAAAAAAAAA
+X-API-Key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 
 {}
 
 ### Healthcheck
-# NOTE: authenticate wraps the whole router, so this also requires X-API-KEY.
-# See: cmd/ingest/routes.go
 # @name ingestHealthcheck
-GET {{ingestHost}}/v1/ingest/healthcheck
-X-API-KEY: Bearer {{apiKey}}
+GET {{ingestHost}}/v1/ingest/ingest/healthcheck
