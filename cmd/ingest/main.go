@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"flag"
 	"fmt"
 	"log/slog"
@@ -12,16 +13,22 @@ import (
 	"os"
 	"time"
 
+	apikeydata "github.com/andres085/real-time-event-processing-system/internal/apikey/data"
 	"github.com/andres085/real-time-event-processing-system/internal/ingest/data"
 	_ "github.com/lib/pq"
 )
 
 const version = "1.0.0"
 
+var errMissingPepper = errors.New("missing pepper token")
+var errShortPepper = errors.New("short pepper token")
+var errMissingDSN = errors.New("missing or wrong DSN")
+
 type config struct {
-	port int
-	env  string
-	db   struct {
+	port   int
+	env    string
+	pepper string
+	db     struct {
 		dsn          string
 		maxOpenConns int
 		maxIdleConns int
@@ -30,9 +37,10 @@ type config struct {
 }
 
 type application struct {
-	config config
-	logger *slog.Logger
-	models data.Models
+	config         config
+	logger         *slog.Logger
+	rawEventModels data.Models
+	apiKeyModels   apikeydata.Models
 }
 
 func main() {
@@ -50,6 +58,12 @@ func main() {
 
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 
+	err := cfg.Load()
+	if err != nil {
+		logger.Error(err.Error())
+		os.Exit(1)
+	}
+
 	db, err := openDB(cfg)
 	if err != nil {
 		logger.Error(err.Error())
@@ -61,9 +75,10 @@ func main() {
 	logger.Info("database connection pool stablished")
 
 	app := &application{
-		config: cfg,
-		logger: logger,
-		models: data.NewModels(db),
+		config:         cfg,
+		logger:         logger,
+		rawEventModels: data.NewModels(db),
+		apiKeyModels:   apikeydata.NewModels(db),
 	}
 
 	srv := &http.Server{
@@ -80,6 +95,25 @@ func main() {
 	err = srv.ListenAndServe()
 	logger.Error(err.Error())
 	os.Exit(1)
+}
+
+func (c *config) Load() error {
+	pepper := os.Getenv("TOKEN_PEPPER")
+	if len(pepper) == 0 {
+		return errMissingPepper
+	}
+	if len(pepper) < 32 {
+		return errShortPepper
+	}
+
+	c.pepper = pepper
+
+	dsn := c.db.dsn
+	if dsn == "" {
+		return errMissingDSN
+	}
+
+	return nil
 }
 
 func openDB(cfg config) (*sql.DB, error) {
