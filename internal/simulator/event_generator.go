@@ -109,7 +109,7 @@ func generateEvents() Event {
 	}
 }
 
-func (e EventWorker) sendEvents() {
+func (e EventWorker) sendEvents(ctx context.Context) {
 	event := generateEvents()
 	body, err := json.Marshal(event)
 	if err != nil {
@@ -117,7 +117,7 @@ func (e EventWorker) sendEvents() {
 		return
 	}
 
-	req, err := http.NewRequest("POST", e.ingestURL, bytes.NewBuffer(body))
+	req, err := http.NewRequestWithContext(ctx, "POST", e.ingestURL, bytes.NewBuffer(body))
 	if err != nil {
 		e.logger.Error(err.Error())
 		return
@@ -135,13 +135,14 @@ func (e EventWorker) sendEvents() {
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusCreated {
-		e.logger.Info("✅ %s %s → %d (%dms)",
-			event.Method,
-			event.Endpoint,
-			string(event.StatusCode),
-			event.ResponseTimeMs)
+		e.logger.Info("event sent",
+			"method", event.Method,
+			"endpoint", event.Endpoint,
+			"status", event.StatusCode,
+			"response_time_ms", event.ResponseTimeMs,
+		)
 	} else {
-		e.logger.Error("Failed: HTTP %d", "status", resp.StatusCode)
+		e.logger.Error("Failed ", "status", resp.StatusCode)
 	}
 }
 
@@ -152,7 +153,7 @@ func (e EventWorker) Run(ctx context.Context) {
 			e.logger.Info("Shutdown signal received, closing the ticker")
 			return
 		case <-e.ticker.C:
-			e.sendEvents()
+			e.sendEvents(ctx)
 		}
 	}
 }

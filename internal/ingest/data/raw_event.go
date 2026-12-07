@@ -3,6 +3,7 @@
 package data
 
 import (
+	"context"
 	"database/sql"
 	"time"
 )
@@ -44,7 +45,11 @@ func (m RawEventModel) Insert(rawEvent *RawEvent) error {
 		rawEvent.IPAddress,
 	}
 
-	return m.DB.QueryRow(query, args...).Scan(&rawEvent.ID, &rawEvent.Timestamp)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	return m.DB.QueryRowContext(ctx, query, args...).
+		Scan(&rawEvent.ID, &rawEvent.Timestamp)
 }
 
 func (m RawEventModel) GetRecordsByTimeLapse(
@@ -59,7 +64,10 @@ func (m RawEventModel) GetRecordsByTimeLapse(
         ORDER BY timestamp ASC
 	`
 
-	rows, err := m.DB.Query(query, duration.String())
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	rows, err := m.DB.QueryContext(ctx, query, duration.String())
 	if err != nil {
 		return nil, err
 	}
