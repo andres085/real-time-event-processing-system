@@ -7,10 +7,9 @@ import (
 	"database/sql"
 	"errors"
 	"flag"
-	"fmt"
 	"log/slog"
-	"net/http"
 	"os"
+	"sync"
 	"time"
 
 	apidata "github.com/andres085/real-time-event-processing-system/internal/api/data"
@@ -41,6 +40,7 @@ type application struct {
 	logger    *slog.Logger
 	apiModels apidata.Models
 	keyModels keydata.Models
+	wg        sync.WaitGroup
 }
 
 func main() {
@@ -80,20 +80,11 @@ func main() {
 		keyModels: keydata.NewModels(db),
 	}
 
-	srv := &http.Server{
-		Addr:         fmt.Sprintf(":%d", cfg.port),
-		Handler:      app.routes(),
-		IdleTimeout:  time.Minute,
-		ReadTimeout:  5 * time.Second,
-		WriteTimeout: 10 * time.Second,
-		ErrorLog:     slog.NewLogLogger(logger.Handler(), slog.LevelError),
+	err = app.serve()
+	if err != nil {
+		logger.Error(err.Error())
+		os.Exit(1)
 	}
-
-	logger.Info("starting server", "addr", srv.Addr, "env", cfg.env)
-
-	err = srv.ListenAndServe()
-	logger.Error(err.Error())
-	os.Exit(1)
 }
 
 func (c *config) Load() error {
