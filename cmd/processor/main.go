@@ -88,7 +88,7 @@ func main() {
 	stop()
 	logger.Info("Shutdown received, waiting for cleaning...")
 
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
 
 	done := make(chan struct{})
